@@ -1,6 +1,6 @@
 # Unity / Windows — RIFT Artillery 0.6.0
 
-[Windows ZIP](../dist/RIFT-Artillery-Windows-0.6.0.zip) распаковывается целиком. Запуск — `RIFT-Artillery.exe`. Unity Editor и системная Java для готовой игры не нужны: комплект включает локальный движок и сокращённую среду выполнения.
+[Windows ZIP](https://github.com/AlexMaster168/wormix-mini/releases/download/v0.6.0/RIFT-Artillery-Windows-0.6.0.zip) распаковывается целиком. Запуск — `RIFT-Artillery.exe`. Unity Editor и системная Java для готовой игры не нужны: комплект включает локальный движок и сокращённую среду выполнения.
 
 ## Проект
 
@@ -23,7 +23,7 @@ Unity отвечает за окно, мышь и клавиатуру, инте
 .\tools\Build-Unity.ps1 -Package
 ```
 
-Скрипт тестирует и собирает симуляцию, создаёт `rift-sim.jar`, копирует общие атласы и 16 Ogg в Unity, собирает Windows64 и комплектную Java через `jlink`. Плеер — `.tmp/pc050`; архив — `dist/RIFT-Artillery-Windows-0.6.0.zip`.
+Скрипт тестирует и собирает симуляцию, создаёт `rift-sim.jar`, копирует общие атласы и 16 Ogg в Unity, собирает Windows64 и комплектную Java через `jlink`. Плеер — `.tmp/pc050`; архив — локальный `dist/RIFT-Artillery-Windows-0.6.0.zip`, публикуется в релизах GitHub.
 
 Доступны `-SkipCoreBuild` и `-UnityEditor <путь>`. Для упаковки уже проверенного плеера без перекомпиляции используется [Package-Windows.ps1](../tools/Package-Windows.ps1). Архив содержит манифест SHA256.
 

@@ -2,7 +2,7 @@
 
 Пошаговая артиллерия на разрушаемых картах для **Android и Windows**. Отряд против отряда: целишься, учитываешь ветер, стреляешь, успеваешь укрыться. 12 больших карт, 140 видов оружия и инструментов, семь рас, четыре босса, канатная гонка и 16 музыкальных тем. Игра против ИИ или вдвоём на одном устройстве. Русский интерфейс, офлайн, без рекламы и доната.
 
-**[Android APK](dist/RIFT-Artillery-0.6.0.apk)** · **[Windows ZIP](dist/RIFT-Artillery-Windows-0.6.0.zip)** · [Android AAB](dist/RIFT-Artillery-0.6.0.aab) · [Все выпуски](https://github.com/AlexMaster168/wormix-mini/releases) · [Каталог оружия](docs/CONTENT.md) · [Проверки 0.6.0](docs/QA-0.6.0.md)
+**[Android APK](https://github.com/AlexMaster168/wormix-mini/releases/download/v0.6.0/RIFT-Artillery-0.6.0.apk)** · **[Windows ZIP](https://github.com/AlexMaster168/wormix-mini/releases/download/v0.6.0/RIFT-Artillery-Windows-0.6.0.zip)** · [Android AAB](https://github.com/AlexMaster168/wormix-mini/releases/download/v0.6.0/RIFT-Artillery-0.6.0.aab) · [Все выпуски](https://github.com/AlexMaster168/wormix-mini/releases) · [Каталог оружия](docs/CONTENT.md) · [Проверки 0.6.0](docs/QA-0.6.0.md)
 
 ![Бой в Windows-клиенте](docs/screenshots/v060-pc-02-battle.png)
 
@@ -190,7 +190,7 @@
 
 ## Windows-версия
 
-Скачай [Windows ZIP](dist/RIFT-Artillery-Windows-0.6.0.zip), **распакуй всю папку** и запусти `RIFT-Artillery.exe`. Unity, Java и интернет не нужны. Клиент на Unity использует ту же симуляцию, что и Android: оружие, карты, ИИ, разрушения и сохранения одинаковые.
+Скачай [Windows ZIP](https://github.com/AlexMaster168/wormix-mini/releases/download/v0.6.0/RIFT-Artillery-Windows-0.6.0.zip), **распакуй всю папку** и запусти `RIFT-Artillery.exe`. Unity, Java и интернет не нужны. Клиент на Unity использует ту же симуляцию, что и Android: оружие, карты, ИИ, разрушения и сохранения одинаковые.
 
 ![Меню Windows](docs/screenshots/v060-pc-01-menu.png)
 
@@ -205,7 +205,7 @@
 
 ## Android
 
-Android 8.0 и новее, альбомная ориентация. Установи подписанный [APK](dist/RIFT-Artillery-0.6.0.apk). Версия 0.6.0 ставится поверх 0.5.0 и сохраняет партию и магазин. Сохранённый бой хранит свою землю, поэтому для новой карты нажми «НОВЫЙ БОЙ».
+Android 8.0 и новее, альбомная ориентация. Установи подписанный [APK](https://github.com/AlexMaster168/wormix-mini/releases/download/v0.6.0/RIFT-Artillery-0.6.0.apk). Версия 0.6.0 ставится поверх 0.5.0 и сохраняет партию и магазин. Сохранённый бой хранит свою землю, поэтому для новой карты нажми «НОВЫЙ БОЙ».
 
 ![Меню Android](docs/screenshots/v050-android-01-menu.png)
 
@@ -222,7 +222,7 @@ Android 8.0 и новее, альбомная ориентация. Устано
 - **237 проверок** собранного Windows-плеера, включая новые: прицел мышью, струя огнемёта, лазерный прицел, заморозка и бур.
 - Android: подписанный release собран, Lint release пройден. Прогон на эмуляторе Android для 0.6.0 не выполнялся.
 
-Подробности — в [отчёте 0.6.0](docs/QA-0.6.0.md). Кадры 0.6.0 сняты в Windows-плеере после проверок; кадры Android и часть кадров Windows — из прошлых выпусков, интерфейс там не менялся. [Контрольные суммы](dist/SHA256SUMS.txt).
+Подробности — в [отчёте 0.6.0](docs/QA-0.6.0.md). Кадры 0.6.0 сняты в Windows-плеере после проверок; кадры Android и часть кадров Windows — из прошлых выпусков, интерфейс там не менялся. SHA256 файлов — в [описании релиза](https://github.com/AlexMaster168/wormix-mini/releases/tag/v0.6.0).
 
 ## Сборка из исходников
 
@@ -232,11 +232,11 @@ Android 8.0 и новее, альбомная ориентация. Устано
 |---|---|
 | `play-pc.bat` | Запускает игру на компьютере; при первом запуске сначала собирает её |
 | `build-pc.bat` | Тесты, сборка Unity и встроенной Java в `.tmp\pc050` |
-| `deploy-pc.bat` | Сборка и архив `dist\RIFT-Artillery-Windows-<версия>.zip` |
-| `build-apk.bat` | Подписанные APK и AAB в `dist` |
+| `deploy-pc.bat` | Сборка и архив `dist\RIFT-Artillery-Windows-<версия>.zip` (локально) |
+| `build-apk.bat` | Подписанные APK и AAB в `dist` (локально) |
 | `install-apk.bat` | Подписанный APK на подключённый по USB телефон и запуск |
 
-Версия берётся из `versionName` в [app/build.gradle.kts](app/build.gradle.kts). Уже выпущенная версия не перезаписывается; для перезаписи добавь `force`. Батники вызывают [tools/Rift.ps1](tools/Rift.ps1).
+Готовые файлы публикуются только в [релизах GitHub](https://github.com/AlexMaster168/wormix-mini/releases); папка `dist` в git не хранится. Версия берётся из `versionName` в [app/build.gradle.kts](app/build.gradle.kts). Уже выпущенная версия не перезаписывается; для перезаписи добавь `force`. Батники вызывают [tools/Rift.ps1](tools/Rift.ps1).
 
 Ключ подписи Android и пароль хранятся локально в `.private` и не публикуются. Новый ключ для своей сборки создаётся командой `tools\Build-Release.ps1 -CreateLocalKey`.
 

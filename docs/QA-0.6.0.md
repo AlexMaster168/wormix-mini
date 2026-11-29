@@ -31,4 +31,4 @@
 
 Прогон на эмуляторе Android для 0.6.0 не выполнялся: собран и подписан release, пройден Lint. Кадры Android в README — из прошлых выпусков. Ручная игра на физических устройствах не заявляется.
 
-Сборка: `build-pc.bat`, `deploy-pc.bat`, `build-apk.bat`. [Контрольные суммы](../dist/SHA256SUMS.txt), [манифест кадров](screenshots/manifest-v060.json).
+Сборка: `build-pc.bat`, `deploy-pc.bat`, `build-apk.bat`. [SHA256 файлов](https://github.com/AlexMaster168/wormix-mini/releases/tag/v0.6.0), [манифест кадров](screenshots/manifest-v060.json).

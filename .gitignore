@@ -14,3 +14,4 @@ unity/Logs/
 unity/obj/
 unity/UserSettings/
 unity/Builds/
+dist/
