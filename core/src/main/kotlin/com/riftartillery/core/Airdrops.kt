@@ -60,13 +60,6 @@ internal fun Game.fire050():FireResult? {
             val point=target ?: return FireResult.FAILED
             return if(spawnAirdrop(if(weapon==Weapon.MED_DRONE) DeviceKind.AIRDROP_MED else null,point.first)) FireResult.FREE else FireResult.FAILED
         }
-        Weapon.FIRE_LANCE,Weapon.VENOM_SPRAYER,Weapon.ACID_SPRAYER->{
-            val effect=when(weapon) {Weapon.FIRE_LANCE->Effect.BURN;Weapon.VENOM_SPRAYER->Effect.POISON;else->Effect.CORROSION}
-            val range=when(weapon) {Weapon.FIRE_LANCE->400f;Weapon.VENOM_SPRAYER->300f;else->245f}
-            repeat(10) {i->val x=f.x+dx*(i+1)*range/10;val y=f.y-20+dy*(i+1)*range/10;hazards+=Hazard(x,y,30f,effect,3,f.id);if(effect!=Effect.POISON) terrain.carve(x,y,if(effect==Effect.CORROSION) 15f else 5f)}
-            fighters.filter {it.alive && it.id!=f.id && hypot(it.x-f.x,it.y-f.y)<range && (it.x-f.x)*dx+(it.y-f.y)*dy>0}.forEach {hurt(it,weapon.damage,weapon.damageType,f.id);applyWeaponEffect(weapon,it)}
-            return FireResult.USED
-        }
         Weapon.SATELLITE->{
             val point=target ?: return FireResult.FAILED
             for(offset in -1..1) {val x=(point.first+offset*60).coerceIn(30f,WORLD_W-30f)

@@ -30,7 +30,7 @@ namespace Rift {
                     overview=false;manual=true;cameraX=(p.x-1100)/316*2880;cameraY=(p.y-580)/95*1440;
                 } else if(field && Input.GetMouseButton(0) && GUIUtility.hotControl==0) {
                     float wx=cameraX+(p.x-720)/zoom,wy=cameraY+(p.y-411)/zoom;
-                    if(!catalog.weapons[state.weapon].targeted) {angle=Mathf.Atan2(wy-(Active.y-20),wx-Active.x)*Mathf.Rad2Deg;CommitAim();}
+                    if(!catalog.weapons[state.weapon].targeted) AimAtWorld(wx,wy);
                 }
                 if(field && Input.GetMouseButton(1) && !Input.GetMouseButtonDown(1)) {
                     manual=true;overview=false;Vector2 delta=p-previousPointer;
@@ -43,8 +43,19 @@ namespace Rift {
             if(!battle || Modal || !state.control || GUIUtility.hotControl!=0 || p.x<0 || p.x>=1440 || p.y<=215 || p.y>=680 || new Rect(1160,220,255,50).Contains(p) || new Rect(1100,580,316,95).Contains(p)) return false;
             float wx=cameraX+(p.x-720)/zoom,wy=cameraY+(p.y-411)/zoom;
             if(catalog.weapons[state.weapon].targeted) Act("fire",",\"x\":"+F(wx)+",\"y\":"+F(wy));
-            else {angle=Mathf.Atan2(wy-(Active.y-20),wx-Active.x)*Mathf.Rad2Deg;CommitAim();}
+            else AimAtWorld(wx,wy);
             return true;
+        }
+        /// Same rule as Game.aimVector in the core: direction from the muzzle = angle,
+        /// distance (up to AimFullLength world px) = power for projectile and stream weapons.
+        const float AimFullLength=360f;
+        void AimAtWorld(float wx,float wy) {
+            bool launched=catalog.weapons[state.weapon].power;
+            float dx=wx-Active.x,dy=wy-(Active.y-(launched?5:20)),length=Mathf.Sqrt(dx*dx+dy*dy);
+            if(length<6) return;
+            angle=Mathf.Atan2(dy,dx)*Mathf.Rad2Deg;
+            if(launched) power=Mathf.Clamp(length/AimFullLength,.05f,1f);
+            CommitAim();
         }
         void HandleKey(Event e) {
             if(e.type==EventType.MouseDown && e.button==0 && HandleFieldClick(Pointer)) {e.Use();return;}

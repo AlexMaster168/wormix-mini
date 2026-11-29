@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riftartillery.core.FeelTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-11-29T13:19:09" hostname="ALEXCOMP" time="1.876">
+  <properties/>
+  <testcase name="ropeSwingsWithoutWinchingAndJumpDetaches" classname="com.riftartillery.core.FeelTest" time="0.018"/>
+  <testcase name="botMissesSometimes" classname="com.riftartillery.core.FeelTest" time="0.263"/>
+  <testcase name="standingInFireHurtsInRealTimeButIsCappedPerTurn" classname="com.riftartillery.core.FeelTest" time="0.014"/>
+  <testcase name="drillDigsStraightDownUnderground" classname="com.riftartillery.core.FeelTest" time="0.014"/>
+  <testcase name="previewShowsWhereTheShotLands" classname="com.riftartillery.core.FeelTest" time="0.006"/>
+  <testcase name="boarRunsOnTheSurfaceInsteadOfTunnellingDown" classname="com.riftartillery.core.FeelTest" time="0.005"/>
+  <testcase name="aimVectorSetsAngleAndPowerTogether" classname="com.riftartillery.core.FeelTest" time="0.006"/>
+  <testcase name="gunSightStopsOnTheEnemy" classname="com.riftartillery.core.FeelTest" time="0.004"/>
+  <testcase name="poisonWorksAgainstTheDefaultCyborgAndMutantSquad" classname="com.riftartillery.core.FeelTest" time="0.011"/>
+  <testcase name="shurikenThrowsAFanOfEightBlades" classname="com.riftartillery.core.FeelTest" time="0.005"/>
+  <testcase name="creaturesExplodeOnReachingTheEnemy" classname="com.riftartillery.core.FeelTest" time="0.022"/>
+  <testcase name="freezeRootsTheVictimForTwoOfItsOwnTurnsButAllowsShooting" classname="com.riftartillery.core.FeelTest" time="0.008"/>
+  <testcase name="gunsHitOnEveryRealMapWhenTheLineOfFireIsClear" classname="com.riftartillery.core.FeelTest" time="1.086"/>
+  <testcase name="repulsorDoesNotPushThroughWalls" classname="com.riftartillery.core.FeelTest" time="0.005"/>
+  <testcase name="streamWeaponsReachAndHurtAtMidRange" classname="com.riftartillery.core.FeelTest" time="0.172"/>
+  <testcase name="previewGuidedShotsHit" classname="com.riftartillery.core.FeelTest" time="0.226"/>
+  <testcase name="streamSetsTargetsOnFireAndLeavesBurningGround" classname="com.riftartillery.core.FeelTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

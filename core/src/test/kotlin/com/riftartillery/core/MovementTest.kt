@@ -96,12 +96,14 @@ class MovementTest {
             assertTrue("Ordinary jump crosses $arena/$seed",g.active.x>1550 && g.active.alive)
         }
     }
-    @Test fun ropeAutomaticallyPullsPlayerAndCanPayOutAndDetach() {
+    @Test fun ropeHoldsLengthUntilReeledThenPaysOutAndDetaches() {
         val g=flat();g.active.x=600f;g.active.y=982f
         g.terrain.addGirder(600f,600f,0f,240f);g.angle=-90f
         assertTrue(g.rope());val startY=g.active.y;val initialLength=g.anchor!!.length
-        repeat(35) {g.update()}
-        assertTrue("Grapple must pull upwards",g.active.y<startY-130)
+        repeat(30) {g.update()}
+        assertEquals("No input: a rope, not a winch",initialLength,g.anchor!!.length,0f)
+        g.reel= -1f;repeat(35) {g.update()};g.reel=0f
+        assertTrue("Holding up climbs the rope",g.active.y<startY-130)
         assertTrue(g.anchor!!.length<initialLength-120)
         val length=g.anchor!!.length;g.reel=1f;repeat(12) {g.update()}
         assertTrue("Down pays out",g.anchor!!.length>length+30)
@@ -110,7 +112,7 @@ class MovementTest {
     }
     @Test fun ropeWinchStopsBelowCeilingWithoutPassingThroughIt() {
         val g=flat();g.active.x=600f;g.terrain.addGirder(600f,600f,0f,500f);g.angle=-90f
-        assertTrue(g.rope());repeat(160) {g.update()}
+        assertTrue(g.rope());g.reel= -1f;repeat(160) {g.update()}
         assertTrue("Player stays below solid ceiling",g.active.y-62>610f)
         assertTrue(g.active.y<780)
         assertTrue(g.active.alive)

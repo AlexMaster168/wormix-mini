@@ -72,6 +72,9 @@ class BattleView(context: Context) : View(context) {
     private var musicOpen=false
     private var musicSelection=prefs.getInt("musicTrack",-1).takeIf {it in MusicTrack.entries.indices} ?: -1
     private var aimDragX=0f;private var aimDragY=0f
+    private var aimStartX=0f;private var aimStartY=0f;private var aimMoved=false
+    /** Swipe length (virtual px) that maps to 100% power. */
+    private val aimSwipeFull=260f
     private var lastNanos = 0L
     private var accumulator = 0f
     private var running = true
@@ -101,7 +104,7 @@ class BattleView(context: Context) : View(context) {
             list+=AccessibleControl("Увеличить силу: ${(g.power*100).toInt()} процентов",bounds(RectF(820f,730f,900f,805f))) {g.power=(g.power+.1f).coerceAtMost(1f)}
             g.fighters.filter {it.alive && it.team!=g.active.team}.forEach {enemy->
                 val sx=720+(enemy.x-cameraX)*zoom;val sy=411+(enemy.y-cameraY)*zoom
-                if(sx in 0f..1440f && sy in 215f..700f) list+=AccessibleControl("Навести на ${enemy.name}, ${enemy.hp.toInt()} здоровья",bounds(RectF(sx-30,sy-75,sx+30,sy+20))) {if(g.weapon.targeted) g.fire(enemy.x,enemy.y) else aim(g,enemy.x,enemy.y-20)}
+                if(sx in 0f..1440f && sy in 215f..700f) list+=AccessibleControl("Навести на ${enemy.name}, ${enemy.hp.toInt()} здоровья",bounds(RectF(sx-30,sy-75,sx+30,sy+20))) {if(g.weapon.targeted) g.fire(enemy.x,enemy.y) else g.aimAt(enemy.x,enemy.y-20)}
             }
         }
         list
@@ -438,7 +441,9 @@ class BattleView(context: Context) : View(context) {
             paint.color=if(i<g.checkpoints) muted else lime;paint.style=Paint.Style.STROKE;paint.strokeWidth=4f;c.drawCircle(p.first,p.second,65f,paint);paint.style=Paint.Style.FILL;text(c,"${i+1}",p.first-12,p.second+10,30f,lime,mono)
         }
         if(g.phase==Phase.AIM && g.humanTurn && !g.weapon.targeted && g.active.effects[Effect.BLIND.ordinal]==0) {
-            g.trajectory().forEachIndexed {i,p -> circle(c,p.first,p.second,if(i==0) 3f else 2f,Color.argb(190-i*7,177,241,112))}
+            val path=g.trajectory()
+            path.forEachIndexed {i,p -> circle(c,p.first,p.second,if(i==0) 3.5f else 2.5f,Color.argb((200-i*4).coerceAtLeast(90),177,241,112))}
+            path.lastOrNull()?.let {circle(c,it.first,it.second,7f,Color.argb(120,177,241,112))}
             val a=g.angle*PI.toFloat()/180;val f=g.active
             line(c,f.x+cos(a)*16,f.y-5+sin(a)*16,f.x+cos(a)*44,f.y-5+sin(a)*44,lime,5f)
             circle(c,f.x+cos(a)*65,f.y-5+sin(a)*65,4f,white)
@@ -478,6 +483,9 @@ class BattleView(context: Context) : View(context) {
             if(active) {val y=labelY-77+sin(ambient*4)*3;val p=Path();p.moveTo(f.x-6,y);p.lineTo(f.x+6,y);p.lineTo(f.x,y+7);p.close();paint.color=lime;c.drawPath(p,paint)}
         }
         for(s in g.shots) {
+            if(s.age<0f) continue
+            val sp=sprayOf(s.weapon)
+            if(sp!=null) {circle(c,s.x,s.y,6f,when(sp.effect) {Effect.BURN->Color.rgb(255,140,40);Effect.FREEZE->Color.rgb(150,225,255);Effect.POISON->Color.rgb(140,230,90);else->Color.rgb(230,230,70)});continue}
             val color=when(s.weapon) {Weapon.PLASMA_RIFLE->cyan;Weapon.VORTEX->Color.rgb(193,126,255);Weapon.DYNAMITE,Weapon.CLUSTER_ROCKET->coral;else->lime}
             if(s.weapon==Weapon.PLASMA_RIFLE || s.weapon==Weapon.VORTEX) circle(c,s.x,s.y,15f,Color.argb(65,Color.red(color),Color.green(color),Color.blue(color)))
             circle(c,s.x,s.y,if(s.weapon==Weapon.ROCKET || s.weapon==Weapon.CLUSTER_ROCKET) 5f else 7f,color)
@@ -550,7 +558,7 @@ class BattleView(context: Context) : View(context) {
         if(interactive==null && g.mode!=GameMode.BOSS && g.airdropStatus().isNotEmpty()) fittedText(c,g.airdropStatus(),670f,191f,746f,22f,cyan)
         if(g.mode==GameMode.ROPE_RACE) text(c,"ТОЧКИ ${g.checkpoints}/5  •  ${g.raceElapsed.toInt()} с",1040f,188f,17f,lime)
         if(g.active.fuel>0) text(c,"ТОПЛИВО ${g.active.fuel.toInt()}",30f,230f,14f,cyan)
-        if(g.active.drillFuel>0) text(c,"БУР ${g.active.drillFuel.toInt()}% / прицел + движение",30f,252f,14f,lime)
+        if(g.active.drillFuel>0) text(c,"БУР ${g.active.drillFuel.toInt()}% / ← → вбок, ↓ вглубь, ↑ вверх",30f,252f,14f,lime)
         val enemy=g.fighters.filter {it.alive && it.team!=g.active.team}.minByOrNull {abs(it.x-g.active.x)}
         if(!overview && enemy!=null && abs((enemy.x-cameraX)*zoom)>690) {
             val right=enemy.x>cameraX
@@ -565,11 +573,17 @@ class BattleView(context: Context) : View(context) {
         if(g.phase==Phase.ENDED) drawResult(c,g)
     }
     private fun drawControls(c:Canvas,g:Game) {
+        if(dragPointer>=0 && dragControl=="aim" && aimMoved) {
+            val strength=(hypot(aimDragX-aimStartX,aimDragY-aimStartY)/aimSwipeFull).coerceIn(.05f,1f)
+            circle(c,aimStartX,aimStartY,10f,Color.argb(150,255,255,255))
+            line(c,aimStartX,aimStartY,aimDragX,aimDragY,Color.argb(170,177,241,112),4f)
+            if(g.usesPower) text(c,"${(strength*100).toInt()}%",aimDragX+18,aimDragY-18,24f,lime,mono)
+        }
         rect(c,0f,688f,1440f,122f,Color.rgb(13,23,37))
         line(c,0f,688f,1440f,688f,Color.rgb(47,64,76))
         val enabled=g.canControl && !paused
-        button(c,"←",22f,706f,66f,90f,if(enabled) panel else bg) {if(g.canControl) g.active.vx= -210f}
-        button(c,"→",96f,706f,66f,90f,if(enabled) panel else bg) {if(g.canControl) g.active.vx=210f}
+        button(c,"←",22f,706f,66f,90f,if(enabled) panel else bg) {if(g.canControl && !g.frozen) g.active.vx= -210f}
+        button(c,"→",96f,706f,66f,90f,if(enabled) panel else bg) {if(g.canControl && !g.frozen) g.active.vx=210f}
         button(c,"Прыжок",176f,706f,112f,90f) {g.jump()}
         button(c,if(g.anchor==null) "Канат" else "Отцепить",300f,706f,118f,90f,if(g.anchor!=null) Color.rgb(45,70,59) else panel) {g.rope()}
         button(c,"↑",430f,706f,46f,90f) {g.anchor?.let {it.length=(it.length-40).coerceAtLeast(75f)};if(g.active.fuel>0) g.active.vy-=100f}
@@ -598,8 +612,8 @@ class BattleView(context: Context) : View(context) {
         slider(c,320f,490f,800f,g.power,lime)
         button(c,"−5%",210f,465f,98f,56f) {g.power=(g.power-.05f).coerceAtLeast(0f)}
         button(c,"+5%",1136f,465f,98f,56f) {g.power=(g.power+.05f).coerceAtMost(1f)}
-        text(c,"На поле: касание задаёт направление.",210f,570f,24f,muted)
-        text(c,"Тяни палец: ↔ угол, ↕ сила. Выстрел — отдельно.",210f,610f,24f,muted)
+        text(c,"На поле: свайп — направление и сила; касание — прицел в точку.",210f,570f,24f,muted)
+        text(c,"Чем длиннее свайп или дальше точка от бойца — тем сильнее. Выстрел — отдельно.",210f,610f,24f,muted)
         button(c,"Готово",980f,635f,235f,56f,lime,bg) {aimPanel=false;clearInput()}
     }
     private fun chooseMusic(index:Int) {musicSelection=index;prefs.edit().putInt("musicTrack",index).apply()}
@@ -738,7 +752,7 @@ class BattleView(context: Context) : View(context) {
                         py in 215f..700f && g.phase==Phase.AIM -> {
                             val world=worldPoint(px,py)
                             if(g.weapon.targeted) g.fire(world.first,world.second)
-                            else {dragPointer=id;dragControl="aim";aimDragX=px;aimDragY=py;aim(g,world.first,world.second)}
+                            else {dragPointer=id;dragControl="aim";aimStartX=px;aimStartY=py;aimDragX=px;aimDragY=py;aimMoved=false}
                             return true
                         }
                     }
@@ -759,14 +773,21 @@ class BattleView(context: Context) : View(context) {
                         "panelPower"->g.power=((x(i)-320)/800).coerceIn(0f,1f)
                         "angle"->g.angle=((x(i)-555)/166*360-180).coerceIn(-180f,180f)
                         "power"->g.power=((x(i)-750)/145).coerceIn(0f,1f)
-                        "aim"->{g.angle=(g.angle+(x(i)-aimDragX)*.18f).coerceIn(-180f,180f);g.power=(g.power-(y(i)-aimDragY)*.0015f).coerceIn(0f,1f);aimDragX=x(i);aimDragY=y(i)}
+                        "aim"->{aimDragX=x(i);aimDragY=y(i)
+                            // Swipe vector = shot: direction is the angle, length is the power.
+                            if(hypot(aimDragX-aimStartX,aimDragY-aimStartY)>14f) aimMoved=true
+                            if(aimMoved) g.aimVector(aimDragX-aimStartX,aimDragY-aimStartY,aimSwipeFull)}
                     }
                 }
             }
             MotionEvent.ACTION_UP,MotionEvent.ACTION_POINTER_UP -> {
                 if(id==movePointer) {movePointer=-1;g?.move=0f}
                 if(id==reelPointer) {reelPointer=-1;g?.reel=0f}
-                if(id==dragPointer) dragPointer=-1
+                if(id==dragPointer) {
+                    // A short tap aims at the touched point (angle and power from distance to the fighter).
+                    if(dragControl=="aim" && !aimMoved && g!=null) {val world=worldPoint(px,py);g.aimAt(world.first,world.second)}
+                    dragPointer=-1
+                }
                 if(id==cameraPointer) cameraPointer= -1
                 pinchDistance=0f
                 performClick()
@@ -776,7 +797,6 @@ class BattleView(context: Context) : View(context) {
         invalidate();return true
     }
     private fun worldPoint(x:Float,y:Float)=(cameraX+(x-720)/zoom) to (cameraY+(y-411)/zoom)
-    private fun aim(g:Game,x:Float,y:Float) {g.angle=(atan2(y-(g.active.y-20),x-g.active.x)*180/PI).toFloat()}
     override fun performClick():Boolean {super.performClick();return true}
     private fun drawShop(c:Canvas) {
         dim(c);rect(c,150f,65f,1140f,680f,panel,24f)

@@ -8,6 +8,7 @@ internal fun Game.fireContent(tx:Float?,ty:Float?):FireResult {
     val w=weapon;val f=active;val r=angle*PI.toFloat()/180;val dx=cos(r);val dy=sin(r)
     if(w.targeted && (tx==null || ty==null)) {say("${w.title}: отметь цель на карте.");return FireResult.FAILED}
     if(tx!=null && ty!=null) target=tx to ty
+    sprayOf(w)?.let {fireSpray(it);return FireResult.USED}
     fireExpansion()?.let {return it}
     when(w) {
         Weapon.HEAL -> {
@@ -25,7 +26,7 @@ internal fun Game.fireContent(tx:Float?,ty:Float?):FireResult {
         Weapon.JETPACK -> {f.jetboard=false;f.fuel=100f;say("Ранец включён: удерживай ↑ для тяги.");return FireResult.FREE}
         Weapon.JETBOARD -> {f.jetboard=true;f.fuel=160f;f.parachute=true;say("Доска включена: ↑ подъём, ↓ снижение, ← → полёт.");return FireResult.FREE}
         Weapon.BOOTS -> {f.boots=true;say("Прыжок усилен до конца хода.");return FireResult.FREE}
-        Weapon.DIGGER -> {f.drillFuel=100f;say("Бур включён. Направь прицел и удерживай движение для проходки.");return FireResult.FREE}
+        Weapon.DIGGER -> {f.drillFuel=100f;f.vy=0f;say("Бур включён: ← → вбок, ↓ вглубь, ↑ вверх. Топлива на ~8 секунд.");return FireResult.FREE}
         Weapon.DEFENDER -> {val gained=min(40f,120-f.shield);if(gained<=0) {say("Защита уже максимальна.");return FireResult.FAILED};f.shield+=gained;devices+=Device(DeviceKind.DEFENDER,f.x,f.y-95,f.id,gained,0f,2);say("Защитник активен: +${gained.toInt()} защиты на два хода.");return FireResult.FREE}
         Weapon.PARACHUTE -> {f.parachute=true;say("Парашют готов к раскрытию.");return FireResult.FREE}
         Weapon.AIM_SIGHT -> {f.aimAssist=true;say("Прогноз траектории усилен.");return FireResult.FREE}
@@ -96,33 +97,26 @@ internal fun Game.fireContent(tx:Float?,ty:Float?):FireResult {
     }
     if(w.kind==Kind.BEAM) {
         if(w in setOf(Weapon.REPULSOR,Weapon.SONIC)) {
-            val range=if(w==Weapon.SONIC) 320f else 220f
-            fighters.filter {it.alive && it.id!=f.id && hypot(it.x-f.x,it.y-f.y)<range && (it.x-f.x)*dx+(it.y-f.y)*dy>0}.forEach {hurt(it,w.damage,DamageType.ELECTRIC,f.id);it.vx+=dx*650;it.vy= -230f}
-            beams+=Beam(f.x,f.y-20,f.x+dx*range,f.y-20+dy*range);return FireResult.USED
-        }
-        if(w in setOf(Weapon.FLAME,Weapon.HEAVY_FLAMER,Weapon.FROST_THROWER)) {
-            val range=if(w==Weapon.HEAVY_FLAMER) 310f else if(w==Weapon.FROST_THROWER) 270f else 230f
-            val effect=if(w==Weapon.FROST_THROWER) Effect.FREEZE else Effect.BURN
-            for(i in 1..12) {val x=f.x+dx*i*range/12;val y=f.y-20+dy*i*range/12
-                hazards+=Hazard(x,y,if(w==Weapon.HEAVY_FLAMER) 40f else 28f,effect,3,f.id)
-                if(effect==Effect.BURN) terrain.carve(x,y,8f)
+            // A 40° cone in front of the muzzle that cannot pass through rock.
+            val range=if(w==Weapon.SONIC) 420f else 320f
+            fighters.filter {
+                val ex=it.x-f.x;val ey=it.y-20-(f.y-20);val dist=hypot(ex,ey)
+                it.alive && it.id!=f.id && dist<range && (ex*dx+ey*dy)/max(1f,dist)>.766f && terrain.ray(f.x,f.y-20,ex/max(1f,dist),ey/max(1f,dist),dist)==null
+            }.forEach {
+                val strength=(1.15f-hypot(it.x-f.x,it.y-f.y)/range*.5f).coerceAtMost(1f)
+                hurt(it,w.damage*strength,DamageType.ELECTRIC,f.id);it.vx+=dx*650*strength;it.vy= -230f*strength;it.grounded=false
             }
-            fighters.filter {it.alive && it.id!=f.id && hypot(it.x-f.x,it.y-f.y)<range && (it.x-f.x)*dx+(it.y-f.y)*dy>0}.forEach {hurt(it,w.damage,w.damageType,f.id);applyWeaponEffect(w,it)}
+            for(spread in listOf(-.35f,0f,.35f)) {val a=r+spread;beams+=Beam(f.x,f.y-20,f.x+cos(a)*range,f.y-20+sin(a)*range)}
             return FireResult.USED
         }
-        if(w==Weapon.DIGGER) {
-            for(i in 1..12) {val x=f.x+dx*i*12;val y=f.y+dy*i*12;terrain.carve(x,y,27f)}
-            fighters.filter {it.alive && it.id!=f.id && hypot(it.x-f.x,it.y-f.y)<160}.forEach {hurt(it,30f,DamageType.MELEE,f.id)}
-            return FireResult.USED
-        }
-        val count=when(w) {Weapon.TRI_LASER->3;Weapon.FLECHETTE->24;Weapon.SCATTER_PISTOL->6;Weapon.RAIL_BURST->2;Weapon.UZI->15;Weapon.MINIGUN->30;Weapon.AK47->7;Weapon.BURST_RIFLE->5;Weapon.AUTO_SHOTGUN->10;Weapon.SHRAPNEL_CANNON->16;Weapon.SHURIKEN->3;Weapon.DUAL_PISTOLS->8;Weapon.NAILGUN->20;else->1}
+        val count=when(w) {Weapon.TRI_LASER->3;Weapon.FLECHETTE->24;Weapon.SCATTER_PISTOL->6;Weapon.RAIL_BURST->2;Weapon.UZI->15;Weapon.MINIGUN->30;Weapon.AK47->7;Weapon.BURST_RIFLE->5;Weapon.AUTO_SHOTGUN->10;Weapon.SHRAPNEL_CANNON->16;Weapon.SHURIKEN->8;Weapon.DUAL_PISTOLS->8;Weapon.NAILGUN->20;else->1}
         repeat(count) {i->
-            val spread=when(w) {Weapon.FLECHETTE->.2f;Weapon.SCATTER_PISTOL->.4f;Weapon.UZI->.09f;Weapon.MINIGUN->.055f;Weapon.AK47->.035f;Weapon.BURST_RIFLE->.05f;Weapon.AUTO_SHOTGUN->.28f;Weapon.SHRAPNEL_CANNON->.16f;Weapon.SHURIKEN->.018f;Weapon.SHOTGUN->.025f;else->0f}
-            val ray=r+(if(w==Weapon.TRI_LASER) (i-1)*.08f else (roll()-.5f)*spread);val rx=cos(ray);val ry=sin(ray)
+            val spread=when(w) {Weapon.FLECHETTE->.2f;Weapon.SCATTER_PISTOL->.4f;Weapon.UZI->.09f;Weapon.MINIGUN->.055f;Weapon.AK47->.035f;Weapon.BURST_RIFLE->.05f;Weapon.AUTO_SHOTGUN->.28f;Weapon.SHRAPNEL_CANNON->.16f;Weapon.SHOTGUN->.025f;else->0f}
+            val ray=r+(if(w==Weapon.TRI_LASER) (i-1)*.08f else if(w==Weapon.SHURIKEN) (i-3.5f)*.045f else (roll()-.5f)*spread);val rx=cos(ray);val ry=sin(ray)
             var bx=f.x;var by=f.y-20;val pierced= mutableSetOf<Int>();var drilled=0
             for(d in 25..3500 step 3) {
                 bx=f.x+rx*d;by=f.y-20+ry*d
-                val device=devices.firstOrNull {it.hp>0 && hypot(it.x-bx,it.y-by)<22}
+                val device=devices.firstOrNull {blocksBullets(it,f) && hypot(it.x-bx,it.y-by)<22}
                 if(device!=null) {device.hp-=w.damage/count;break}
                 val hit=fighters.firstOrNull {(it.alive || it.reviveIn>0) && it.id!=f.id && it.id !in pierced && hitsFighter(it,bx,by)}
                 if(hit!=null) {
@@ -151,7 +145,9 @@ internal fun Game.fireContent(tx:Float?,ty:Float?):FireResult {
     if(w.kind==Kind.GUIDED || w.kind==Kind.WALKER) {
         repeat(if(w==Weapon.SEEKER_SWARM) 3 else 1) {i->
             val ar=r+(if(w==Weapon.SEEKER_SWARM) (i-1)*.12f else 0f)
-            val s=Shot(f.x+dx*30,f.y-15,cos(ar)*w.speed,if(w.kind==Kind.WALKER) 0f else sin(ar)*w.speed,w,f.id,w.fuse)
+            // Creatures always run at full speed in the facing direction; aiming steeper must not slow them.
+            val vx=if(w.kind==Kind.WALKER) (if(cos(ar)>=0) 1f else -1f)*w.speed else cos(ar)*w.speed
+            val s=Shot(f.x+dx*30,f.y-15,vx,if(w.kind==Kind.WALKER) 0f else sin(ar)*w.speed,w,f.id,w.fuse)
             s.targetX=tx ?: f.x+dx*1000;s.targetY=ty ?: f.y;shots+=s
         };return FireResult.USED
     }
@@ -162,8 +158,8 @@ internal fun Game.applyWeaponEffect(w:Weapon,f:Fighter) {
     val effect=when {w.iceEffect->Effect.FREEZE;w.poisonEffect->Effect.POISON;w.fireEffect->Effect.BURN;w in setOf(Weapon.ACID,Weapon.ACID_CLUSTER,Weapon.ACID_ROCKET,Weapon.ACID_SPRAYER)->Effect.CORROSION;w in setOf(Weapon.FLASH,Weapon.SMOKE)->Effect.BLIND;w.bleedEffect->Effect.BLEED;w in setOf(Weapon.SHOCK_ROCKET,Weapon.EMP_GRENADE,Weapon.THUNDER_ORB,Weapon.NOVA_BOMB,Weapon.SHOCK_CLUSTER)->Effect.STUN;else->null}
     if(effect!=null) {
         if(effect==Effect.BURN && f.race==Race.DEMON) return
-        if(effect==Effect.POISON && f.race in setOf(Race.CYBORG,Race.MUTANT)) return
-        f.effects[effect.ordinal]=max(f.effects[effect.ordinal],if(effect in setOf(Effect.BLIND,Effect.FREEZE)) 1 else 3)
+        // Freeze = two of the victim's own turns rooted in place (can still aim and shoot).
+        f.effects[effect.ordinal]=max(f.effects[effect.ordinal],if(effect==Effect.BLIND) 1 else if(effect==Effect.FREEZE) 2 else 3)
     }
 }
 

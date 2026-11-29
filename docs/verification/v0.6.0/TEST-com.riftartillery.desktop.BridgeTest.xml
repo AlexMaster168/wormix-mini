@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.riftartillery.desktop.BridgeTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-29T13:23:08" hostname="ALEXCOMP" time="4.275">
+  <properties/>
+  <testcase name="catalogAndTerrainUseTheSharedCore" classname="com.riftartillery.desktop.BridgeTest" time="0.704"/>
+  <testcase name="saveFileIsReadableByAndroidCoreAndKeepsJetboard" classname="com.riftartillery.desktop.BridgeTest" time="0.984"/>
+  <testcase name="realProcessWritesUtf8EvenWhenWindowsDefaultEncodingIsCyrillic" classname="com.riftartillery.desktop.BridgeTest" time="1.138"/>
+  <testcase name="marketProtocolPersistsPurchaseAndAppliesPackOnce" classname="com.riftartillery.desktop.BridgeTest" time="0.912"/>
+  <testcase name="protocolEscapesUnicodeQuotesAndControlCharacters" classname="com.riftartillery.desktop.BridgeTest" time="0.001"/>
+  <testcase name="desktopMedicineAndTeleportKeepTheAttackAvailable" classname="com.riftartillery.desktop.BridgeTest" time="0.276"/>
+  <testcase name="invalidRequestsAreRejectedAndSessionSurvives" classname="com.riftartillery.desktop.BridgeTest" time="0.259"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

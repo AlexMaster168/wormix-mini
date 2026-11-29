@@ -88,11 +88,11 @@ class ContentTest {
         assertTrue(g.fire());assertEquals(Phase.RETREAT,g.phase);assertFalse(g.fire())
         assertEquals(ammo-1,g.active.ammo[Weapon.SHOTGUN])
     }
-    @Test fun gasHealsMutantsAndDoesNotHarmCyborgsOrDemonsFire() {
-        val g=arenaGame();val f=g.fighters[2];f.race=Race.MUTANT;f.hp=50f
-        g.hurt(f,15f,DamageType.POISON);assertEquals(60f,f.hp,0f)
-        f.race=Race.CYBORG;g.hurt(f,15f,DamageType.POISON);assertEquals(60f,f.hp,0f)
-        f.race=Race.DEMON;g.hurt(f,30f,DamageType.FIRE);assertEquals(60f,f.hp,0f)
+    @Test fun mutantsAndCyborgsResistPoisonButStillTakeItAndDemonsIgnoreFire() {
+        val g=arenaGame();val f=g.fighters[2];f.race=Race.MUTANT;f.hp=80f
+        g.hurt(f,20f,DamageType.POISON);assertEquals(68f,f.hp,.01f)
+        f.race=Race.CYBORG;g.hurt(f,20f,DamageType.POISON);assertEquals(68f-20f*.5f*(1-Race.CYBORG.resist),f.hp,.01f)
+        val beforeFire=f.hp;f.race=Race.DEMON;g.hurt(f,30f,DamageType.FIRE);assertEquals(beforeFire,f.hp,0f)
     }
     @Test fun cryoPreservesTerrainButAppliesFreeze() {
         val g=arenaGame();val before=g.terrain.solid.copyOf()

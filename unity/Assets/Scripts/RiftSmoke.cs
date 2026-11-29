@@ -131,6 +131,53 @@ namespace Rift {
             shop=false;battle=true;mode=0;NewBattle();paused=true;var air=state.devices.First(d=>d.airdrop);cameraX=air.x;cameraY=500;zoom=.75f;overview=false;manual=true;
             for(int i=0;i<60;i++) Send("{\"cmd\":\"tick\",\"steps\":6}");
             yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(folder,"pc-08-airdrop.png"));yield return new WaitForSecondsRealtime(.7f);
+            // 0.6.0: aim, streams, gun sight, drill and freeze through the real player and bridge.
+            Func<string,int> weaponId=name=>Array.FindIndex(catalog.weapons,w=>w.name==name);
+            Func<float,Fighter> nearEnemy=gap=>{
+                mode=0;arena=0;bot=false;NewBattle();paused=true;overview=false;manual=true;zoom=1f;
+                var enemy=state.fighters[2];Act("select",",\"weapon\":6");Act("fire",",\"x\":"+F(enemy.x-gap)+",\"y\":"+F(enemy.y-220));
+                for(int i=0;i<12;i++) Send("{\"cmd\":\"tick\",\"steps\":6}");
+                return state.fighters[2];
+            };
+            try {
+                check(catalog.weapons[weaponId("Базука")].power && !catalog.weapons[weaponId("Снайперская винтовка")].power,"Catalog tells which weapons use power");
+                var target=nearEnemy(380);Act("select",",\"weapon\":"+weaponId("Базука"));AimAtWorld(Active.x+180,Active.y-185);
+                check(Mathf.Abs(state.angle+45)<1 && Mathf.Abs(state.power-.71f)<.02f,"Mouse aim sets angle and power together");
+                Act("select",",\"weapon\":"+weaponId("Огнемёт «Инферно»"));AimAtWorld(target.x,target.y-60);Act("fire");
+                for(int i=0;i<4;i++) Send("{\"cmd\":\"tick\",\"steps\":6}");
+                check(state.shots.Length>=4,"Flamethrower releases a stream of droplets");
+            } catch(Exception e) {failure=e.ToString();}
+            if(failure!=null) {File.WriteAllText(report,"FAIL after "+checks+" checks\n"+failure);Application.Quit(1);yield break;}
+            cameraX=(Active.x+state.fighters[2].x)/2;cameraY=Active.y-120;paused=false;yield return new WaitForSecondsRealtime(.25f);
+            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(folder,"pc-09-flame.png"));yield return new WaitForSecondsRealtime(1.5f);
+            try {
+                var target=nearEnemy(520);Act("select",",\"weapon\":"+weaponId("Снайперская винтовка"));AimAtWorld(target.x,target.y-25);
+                var end=state.trajectory[state.trajectory.Length-1];check(Mathf.Abs(end.x-target.x)<30,"Gun sight ends on the enemy");
+            } catch(Exception e) {failure=e.ToString();}
+            if(failure!=null) {File.WriteAllText(report,"FAIL after "+checks+" checks\n"+failure);Application.Quit(1);yield break;}
+            cameraX=(Active.x+state.fighters[2].x)/2;cameraY=Active.y-120;paused=false;
+            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(folder,"pc-10-gunsight.png"));yield return new WaitForSecondsRealtime(.7f);
+            try {
+                var target=nearEnemy(360);Act("select",",\"weapon\":"+weaponId("Криомёт"));AimAtWorld(target.x,target.y-60);Act("fire");
+                for(int i=0;i<30;i++) Send("{\"cmd\":\"tick\",\"steps\":6}");
+                check(state.fighters[2].effects[2]==2,"Frost stream freezes the enemy for two turns");
+            } catch(Exception e) {failure=e.ToString();}
+            if(failure!=null) {File.WriteAllText(report,"FAIL after "+checks+" checks\n"+failure);Application.Quit(1);yield break;}
+            cameraX=state.fighters[2].x-150;cameraY=state.fighters[2].y-120;paused=false;
+            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(folder,"pc-11-freeze.png"));yield return new WaitForSecondsRealtime(.7f);
+            float drillStart=0;
+            try {
+                mode=0;arena=0;bot=false;NewBattle();paused=true;overview=false;manual=true;zoom=.85f;
+                for(int i=0;i<10;i++) Send("{\"cmd\":\"tick\",\"steps\":6}");
+                drillStart=Active.y;Act("select",",\"weapon\":"+weaponId("Бур / паяльная лампа"));Act("fire");
+                for(int i=0;i<18;i++) Send("{\"cmd\":\"tick\",\"steps\":6,\"reel\":1}");
+                for(int i=0;i<8;i++) Send("{\"cmd\":\"tick\",\"steps\":6,\"move\":1}");
+                check(Active.y>drillStart+150,"Drill digs underground with Down ("+drillStart+" -> "+Active.y+")");
+            } catch(Exception e) {failure=e.ToString();}
+            if(failure!=null) {File.WriteAllText(report,"FAIL after "+checks+" checks\n"+failure);Application.Quit(1);yield break;}
+            cameraX=Active.x;cameraY=drillStart+40;paused=false;
+            yield return new WaitForEndOfFrame();ScreenCapture.CaptureScreenshot(Path.Combine(folder,"pc-12-drill.png"));yield return new WaitForSecondsRealtime(.7f);
+            File.WriteAllText(report,"PASS: "+checks+" Unity Windows integration checks\nUnity="+Application.unityVersion+"\nClientVersion="+Application.version+"\nCoreVersion="+catalog.version+"\nViewport="+Screen.width+"x"+Screen.height+"\nTests complete UTC="+DateTime.UtcNow.ToString("o")+"\n");
             Application.Quit(0);
         }
     }

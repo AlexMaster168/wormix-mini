@@ -207,6 +207,8 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
     private var jumpBuffer=0f
     private var groundGrace=0f
     private var jumpOwner=0
+    internal var hazardClock=0f
+    internal val hazardBudget=FloatArray(8) {HAZARD_TURN_CAP}
     private val movementGravity get()=arena.gravity*2.4f
     private val lastByTeam = intArrayOf(-1, -1)
     val humanTurn get() = !againstBot || active.team == 0
@@ -256,8 +258,26 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
         anchor=null;ropeNodes.clear();move=0f;reel=0f;activeIndex=id;lastByTeam[chosen.team]=id;switchesThisTurn++
         say("Управление передано ${chosen.name}. Время хода сохранено.");return true
     }
+    val usesPower get()=weaponUsesPower(weapon)
+    /**
+     * Shared aiming: the vector's direction is the angle, its length (up to [fullLength]) is the power.
+     * Both the touch drag and the mouse use this, so what you point at is what you get.
+     */
+    fun aimVector(dx:Float,dy:Float,fullLength:Float=AIM_FULL_LENGTH) {
+        if(!canControl || phase!=Phase.AIM) return
+        val length=hypot(dx,dy);if(length<6f) return
+        angle=(atan2(dy,dx)*180f/PI.toFloat()).coerceIn(-180f,180f)
+        if(usesPower) power=(length/fullLength).coerceIn(.05f,1f)
+    }
+    /** Point in world coordinates relative to the muzzle. */
+    fun aimAt(wx:Float,wy:Float)=aimVector(wx-active.x,wy-(active.y-if(usesPower) 5 else 20))
+    /** Frozen fighters are rooted: no walking, jumping, rope or movement gadgets, but they can still shoot. */
+    val frozen get()=active.effects[Effect.FREEZE.ordinal]>0
+    private val frozenMessage get()="${active.name} заморожен: ходить нельзя ещё ${active.effects[Effect.FREEZE.ordinal]} х. Можно стрелять."
     fun jump() {
         if(!canControl) return
+        if(anchor!=null) {anchor=null;ropeNodes.clear();active.vy=min(active.vy,-220f);active.grounded=false;say("Трос отпущен.");return}
+        if(frozen) {say(frozenMessage);return}
         if(jumpOwner!=active.id) {jumpOwner=active.id;groundGrace=0f}
         jumpBuffer=.12f
         takeJump()
@@ -273,15 +293,17 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
     fun rope(): Boolean {
         if (!canControl) return false
         if (anchor != null) { anchor = null;ropeNodes.clear(); return true }
+        if (frozen) { message = frozenMessage; return false }
         val r = angle * PI.toFloat()/180
         val hit = terrain.ray(active.x, active.y-20, cos(r), sin(r), 900f)
         if (hit == null) { message = "Крюк не нашёл опору. Целься в скалу или платформу."; return false }
         anchor = Anchor(hit.first, hit.second, hypot(active.x-hit.first, active.y-24-hit.second))
-        message = "Трос тянет к опоре. ↑ быстрее, ↓ отпустить, «Отцепить» — сброс."
+        message = "Трос закреплён. ↑ подтянуться, ↓ спуститься, ← → раскачка, прыжок — отцепиться."
         return true
     }
     fun ability() {
         if (!canControl || phase != Phase.AIM || active.abilityUsed) return
+        if (frozen && active.race in setOf(Race.DRAGON,Race.MERCENARY,Race.PHANTOM)) { message = frozenMessage; return }
         active.abilityUsed = true
         when(active.race) {
             Race.CYBORG -> { active.shield = 30f; message = "Энергощит: поглотит 30 урона." }
@@ -372,10 +394,11 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
         }
         if(mode==GameMode.BOSS && boss==Boss.GENERAL && f.id==2 && devices.any {it.kind==DeviceKind.GENERATOR && it.hp>0}) {texts+=DamageText(f.x,f.y-70,"ЩИТ");return}
         if(type==DamageType.FIRE && (f.race==Race.DEMON || f.loadout.hat==Hat.CROWN)) return
-        if(type==DamageType.POISON && (f.race==Race.CYBORG || f.loadout.hat==Hat.MASK)) return
-        if(type==DamageType.POISON && f.race==Race.MUTANT) {f.hp=min(f.maxHp,f.hp+10);return}
+        // Resistances, not immunities: the default enemy squad is a cyborg and a mutant,
+        // and full poison immunity there made every poison weapon useless against the bot.
+        val poisonResist=if(type!=DamageType.POISON) 1f else if(f.race==Race.CYBORG || f.loadout.hat==Hat.MASK) .5f else if(f.race==Race.MUTANT) .6f else 1f
         val attacker=fighters.firstOrNull {it.id==owner}
-        var damage=raw*(1-f.race.resist-f.loadout.hat.armor)*(if(f.effects[Effect.CORROSION.ordinal]>0) 1.2f else 1f)
+        var damage=raw*poisonResist*(1-f.race.resist-f.loadout.hat.armor)*(if(f.effects[Effect.CORROSION.ordinal]>0) 1.2f else 1f)
         damage*=attacker?.damageBoost ?: 1f
         if(attacker?.race==Race.MERCENARY && type==DamageType.BULLET) damage*=1.12f
         if(f.race==Race.CYBORG && type==DamageType.ELECTRIC) damage*=1.2f
@@ -460,6 +483,7 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
         separateFighters()
         updateShots(dt)
         updateContent(dt)
+        tickHazards(dt)
         if(mode==GameMode.ROPE_RACE) {
             raceElapsed+=dt;timeLeft=180f-raceElapsed
             val checkpoint=raceTargets.getOrNull(checkpoints)
@@ -495,23 +519,27 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
         var correction=0
         while(bodyBlocked(f.x,f.y) && correction<48) {f.y-=1f;correction++}
         val controlled = f.id == active.id && canControl && shots.none {it.weapon==Weapon.SHEEP && it.flying}
-        if (controlled) {
+        if (controlled && f.effects[Effect.FREEZE.ordinal]>0) {
+            if(f.grounded) f.vx*=.5f
+            if(f.fuel>0 || f.jetboard || f.drillFuel>0) {f.fuel=0f;f.jetboard=false;f.drillFuel=0f}
+        } else if (controlled) {
             if(jumpOwner!=f.id) {jumpOwner=f.id;groundGrace=0f;jumpBuffer=0f}
             groundGrace=if(f.grounded) .10f else max(0f,groundGrace-dt)
             takeJump();jumpBuffer=max(0f,jumpBuffer-dt)
             val direction=move*(if(f.effects[Effect.BLIND.ordinal]>0) -1 else 1)
-            if (anchor != null) f.vx += move*170*dt
+            if (anchor != null && !f.grounded) f.vx += move*560*dt
             else if (move != 0f) f.vx = direction*145*(if(f.effects[Effect.FREEZE.ordinal]>0) .7f else 1f)
             if(f.fuel>0 && reel<0) {f.vy-=(movementGravity+650)*dt;f.fuel=max(0f,f.fuel-25*dt);burst(f.x,f.y+20,1,0)}
             if(f.jetboard && f.fuel>0) {
                 f.vx=move*230;f.vy+=(if(reel<0) -100f else if(reel>0) 650f else -movementGravity-f.vy*4)*dt
                 f.fuel=max(0f,f.fuel-12*dt);burst(f.x,f.y+20,1,2)
             }
-            if(f.drillFuel>0 && move!=0f) {
-                val r=angle*PI.toFloat()/180;val sx=cos(r)*move;val sy=sin(r)*move
-                terrain.carve(f.x+sx*36,f.y-24+sy*36,45f)
-                fighters.filter {it.alive && it.id!=f.id && hypot(it.x-f.x,it.y-f.y)<85}.forEach {hurt(it,12*dt,DamageType.MELEE,f.id)}
-                f.vx=sx*110;f.vy=sy*110-movementGravity*dt;f.drillFuel=max(0f,f.drillFuel-12*dt)
+            // Drill: ←/→ sideways, ↓ (reel down) digs deeper, ↑ digs up; diagonals combine.
+            if(f.drillFuel>0 && (move!=0f || reel!=0f)) {
+                val length=hypot(move,reel);val sx=move/length;val sy=reel/length
+                terrain.carve(f.x+sx*30,f.y-20+sy*34,46f)
+                fighters.filter {it.alive && it.id!=f.id && hypot(it.x-f.x,it.y-f.y)<85}.forEach {hurt(it,30*dt,DamageType.MELEE,f.id)}
+                f.vx=sx*120;f.vy=sy*120-movementGravity*dt;f.drillFuel=max(0f,f.drillFuel-12*dt)
                 burst(f.x+sx*40,f.y-20+sy*40,1,2)
             }
         }
@@ -537,12 +565,13 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
         if (!bodyBlocked(f.x+dx,f.y)) f.x += dx
         else if ((wasGrounded || f.grounded) && f.vy>=0 && !bodyBlocked(f.x+dx,f.y-7)) { f.x += dx; f.y -= 7 }
         else f.vx = 0f
-        f.vx *= if (f.grounded) (if(arena==Arena.ARCTIC || hazards.any {it.effect==Effect.FREEZE && hypot(it.x-f.x,it.y-f.y)<it.radius}) .98f else .82f) else .995f
+        f.vx *= if (f.grounded) (if(arena==Arena.ARCTIC || hazards.any {it.effect==Effect.FREEZE && hypot(it.x-f.x,it.y-f.y)<it.radius}) .98f else .82f) else if(f.id==active.id && anchor!=null) .999f else .995f
         f.x = f.x.coerceIn(15f,WORLD_W-15f)
         if (f.id == active.id) anchor?.let { original ->
             updateRopeWrapping()
             val a=ropeNodes.lastOrNull() ?: original
-            if(canControl) a.length = (a.length+(if(reel>0) reel*240 else -300+reel*180)*dt).coerceIn(75f,900f)
+            // A rope, not a winch: length only changes while ↑/↓ is held.
+            if(canControl && reel!=0f) a.length = (a.length+reel*(if(reel<0) 280f else 240f)*dt).coerceIn(60f,900f)
             val ax = f.x-a.x; val ay = f.y-24-a.y; val dist = hypot(ax,ay)
             if (dist > a.length) {
                 val nx = ax/dist; val ny = ay/dist
@@ -558,11 +587,6 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
                 if(blocked) a.length=max(a.length,hypot(f.x-a.x,f.y-24-a.y))
                 val radial = f.vx*nx+f.vy*ny
                 if (radial>0) { f.vx -= radial*nx; f.vy -= radial*ny }
-                if(!blocked && canControl && reel<=0 && dist>95) {
-                    val pullSpeed=300-reel*180
-                    val extra= -pullSpeed-(f.vx*nx+f.vy*ny)
-                    if(extra<0) {f.vx+=extra*nx;f.vy+=extra*ny}
-                }
             }
         }
         if (f.y > waterLevel) {
@@ -637,6 +661,14 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
         for(s in current) {
             s.age += dt
             val w=s.weapon
+            val spray=sprayOf(w)
+            if(spray!=null) {if(updateSpray(s,spray,dt)) shots.remove(s);continue}
+            if(w.kind==Kind.WALKER && !(w==Weapon.SHEEP && s.flying)) {
+                s.fuse-=dt
+                if(updateWalker(s,dt)) {shots.remove(s);explode(s)}
+                else if(s.age>18 || s.y>waterLevel+20 || s.x< -100 || s.x>WORLD_W+100) shots.remove(s)
+                continue
+            }
             if(w!=Weapon.HOLY || (abs(s.vx)<12 && abs(s.vy)<12)) s.fuse-=dt
             if(s.attachedTo in fighters.indices && w in setOf(Weapon.STICKY,Weapon.CHARGE)) {s.x=fighters[s.attachedTo].x;s.y=fighters[s.attachedTo].y-20}
             if(s.stuck) {
@@ -699,7 +731,7 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
         fighters.filter {it.team==active.team}.forEach {it.boots=false;it.fuel=0f;it.drillFuel=0f;it.parachute=false;it.aimAssist=false;it.damageBoost=1f}
         anchor=null;ropeNodes.clear();move=0f;reel=0f;shotgunShots=0;grabbedId= -1;switchesThisTurn=0
         nextTeam=1-active.team
-        jumpBuffer=0f;groundGrace=0f
+        jumpBuffer=0f;groundGrace=0f;hazardBudget.fill(HAZARD_TURN_CAP)
         var candidates=fighters.indices.filter { fighters[it].alive && fighters[it].team==nextTeam }
         if(candidates.isEmpty()) {contentTurn();candidates=fighters.indices.filter {fighters[it].alive && fighters[it].team==nextTeam};if(candidates.isEmpty()) {nextTeam=active.team;candidates=fighters.indices.filter {fighters[it].alive && fighters[it].team==nextTeam}};if(candidates.isEmpty()) return}
         activeIndex=candidates.firstOrNull { it>lastByTeam[nextTeam] } ?: candidates.first()
@@ -715,7 +747,7 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
             if(effect !in listOf(Effect.FREEZE,Effect.BLIND)) active.effects[effect.ordinal]--
             if(effect==Effect.STUN) timeLeft=0f
         }
-        message="Ход: ${active.name}. ${if(humanTurn) "Прицелься и стреляй." else "Противник выбирает траекторию…"}"
+        message=if(frozen) frozenMessage else "Ход: ${active.name}. ${if(humanTurn) "Прицелься и стреляй." else "Противник выбирает траекторию…"}"
     }
     private fun updateBot(dt:Float) {
         botTime+=dt
@@ -739,18 +771,23 @@ class Game(val arena: Arena = Arena.NEON, val againstBot: Boolean = true, val se
             }
             if(closest<best) {best=closest;bestAngle=a;bestPower=strength}
         }
-        angle=bestAngle;power=bestPower;weapon=if(best>180 && active.ammo.getValue(Weapon.AIRSTRIKE)>0) Weapon.AIRSTRIKE else Weapon.ROCKET;fire(target.x,target.y)
+        // A human-like hand: the bot knows the right arc but does not execute it perfectly.
+        angle=bestAngle+(roll()-.5f)*7f;power=(bestPower+(roll()-.5f)*.09f).coerceIn(.1f,1f);weapon=if(best>180 && active.ammo.getValue(Weapon.AIRSTRIKE)>0) Weapon.AIRSTRIKE else Weapon.ROCKET;fire(target.x,target.y)
     }
     fun trajectory(): List<Pair<Float,Float>> {
-        if(weapon.kind !in setOf(Kind.IMPACT,Kind.BOUNCE)) return emptyList()
+        if(weapon.isHitscanGun) return gunSight()
+        val spray=sprayOf(weapon)
+        if(!usesPower) return emptyList()
         val r=angle*PI.toFloat()/180
+        val speed=launchSpeed(weapon)*(.2f+.8f*power);val gravity=arena.gravity*gravityScale(weapon)
         var x=active.x+cos(r)*23;var y=active.y-5+sin(r)*23
-        var vx=cos(r)*weapon.speed*(.2f+.8f*power);var vy=sin(r)*weapon.speed*(.2f+.8f*power)
+        var vx=cos(r)*speed;var vy=sin(r)*speed
+        val limit=if(spray!=null) (spray.life/STEP).toInt() else if(active.aimAssist) PREVIEW_STEPS_ASSIST else PREVIEW_STEPS
         return buildList {
-            for(i in 0..if(active.aimAssist) 320 else 150) {
-                vx+=wind*2.8f*STEP;vy+=arena.gravity*STEP;x+=vx*STEP;y+=vy*STEP
-                if(terrain.at(x,y)||y>WATER_Y) break
-                if(i%6==0) add(x to y)
+            for(i in 0..limit) {
+                vx+=wind*2.8f*STEP;vy+=gravity*STEP;x+=vx*STEP;y+=vy*STEP
+                if(terrain.at(x,y)||y>waterLevel) {add(x to y);break}
+                if(i%5==0) add(x to y)
             }
         }
     }

@@ -45,7 +45,7 @@ namespace Rift {
         }
         void Hero(Rect rect,int id,int team=0) {if(heroes==null) {Fill(rect,Lime);return;}GUI.DrawTextureWithTexCoords(rect,heroes,new Rect(id/7f,team==0?.5f:0,1/7f,.5f),true);}
         void DrawMenu() {
-            Backdrop(arena);Text("RIFT / ARTILLERY",55,42,800,Lime,titleStyle);Text("WINDOWS · 0.5.0 · 12 КАРТ · 140 ПРЕДМЕТОВ",58,105,900,Muted);
+            Backdrop(arena);Text("RIFT / ARTILLERY",55,42,800,Lime,titleStyle);Text("WINDOWS · "+catalog.version+" · 12 КАРТ · 140 ПРЕДМЕТОВ",58,105,900,Muted);
             if(B(musicEnabled?"Музыка: вкл":"Музыка: выкл",1020,35,180,46)) {musicEnabled=!musicEnabled;PlayerPrefs.SetInt("music",musicEnabled?1:0);}
             if(B("Треки",1212,35,165,46)) musicPanel=true;
             if(B(Screen.fullScreen?"Оконный / F11":"На весь экран / F11",1020,92,357,46)) ToggleFullscreen();
@@ -71,7 +71,8 @@ namespace Rift {
             Vector2 water=W(0,state.water);Fill(new Rect(0,water.y,1440,Mathf.Max(0,483-water.y)),new Color(.08f,.32f,.4f,.8f));
             foreach(var h in state.hazards) Circle(W(h.x,h.y),h.radius*zoom,new Color(h.effect==1?.5f:1,h.effect==0?.3f:.65f,h.effect==2?1:.2f,.22f));
             foreach(var warning in state.mineWarnings) Circle(W(warning.x,warning.y),warning.radius*zoom,new Color(1,.3f,.2f,.16f));
-            foreach(var point in state.trajectory) Circle(W(point.x,point.y),2,Lime);
+            foreach(var point in state.trajectory) Circle(W(point.x,point.y),2.5f,Lime);
+            if(state.trajectory.Length>0) {var end=state.trajectory[state.trajectory.Length-1];Circle(W(end.x,end.y),7,new Color(.7f,.95f,.45f,.55f));}
             foreach(var d in state.devices) {
                 if(d.airdrop && d.timer>0) continue;
                 Vector2 p=W(d.x,d.y);uint tint=unchecked((uint)d.tint);Color color=new Color32((byte)(tint>>16),(byte)(tint>>8),(byte)tint,255);
@@ -99,6 +100,7 @@ namespace Rift {
                 placedLabels[labelCount++]=new Rect(labelX,labelY,220,65);Fill(new Rect(labelX,labelY,220,38),new Color(.03f,.05f,.08f,.9f));
                 Text(f.name+" · "+Mathf.CeilToInt(f.hp),labelX+6,labelY+3,220,f.team==0?Lime:Coral,smallStyle);
                 Fill(new Rect(labelX+15,labelY+43,190,6),Bg);Fill(new Rect(labelX+15,labelY+43,190*f.hp/f.maxHp,6),f.team==0?Lime:Coral);
+                string status=Status(f);if(status.Length>0) Text(status,labelX+6,labelY+48,220,Cyan,smallStyle);
             }
             if(state.control && state.phase==0 && !catalog.weapons[state.weapon].targeted) {Vector2 p=W(Active.x,Active.y-20);float r=angle*Mathf.Deg2Rad;Line(p,p+new Vector2(Mathf.Cos(r),Mathf.Sin(r))*70*zoom,Lime,3);Circle(p+new Vector2(Mathf.Cos(r),Mathf.Sin(r))*90*zoom,4,Color.white);}
             GUI.EndGroup();
@@ -125,6 +127,14 @@ namespace Rift {
             if(B("Навык",1100,710,100,78)) Act("ability");if(B(catalog.weapons[state.weapon].targeted?"Цель на карте":"ОГОНЬ",1210,710,205,78,true) && !catalog.weapons[state.weapon].targeted) Act("fire");
             if(state.phase==3) {PanelBox("БОЙ ЗАВЕРШЁН");Text(state.winner==0?"Победа Искры":state.winner==1?"Победа Фантома":"Ничья",260,270,900,Lime,titleStyle);if(B("Реванш",260,410,920,65,true)) NewBattle();if(B("В меню",260,505,920,60)) SaveMenu();}
         }
+        // Effect order matches the core: BURN, POISON, FREEZE, BLEED, STUN, BLIND, CORROSION.
+        static string Status(Fighter f) {
+            if(f.effects==null || f.effects.Length<7) return "";
+            var parts=new System.Collections.Generic.List<string>();
+            if(f.effects[2]>0) parts.Add("ЛЁД "+f.effects[2]);if(f.effects[0]>0) parts.Add("ОГОНЬ");if(f.effects[1]>0) parts.Add("ЯД");
+            if(f.effects[6]>0) parts.Add("КИСЛОТА");if(f.effects[3]>0) parts.Add("КРОВЬ");if(f.effects[4]>0) parts.Add("ОГЛУШЁН");
+            return string.Join(" · ",parts);
+        }
         void PanelBox(string title) {Fill(new Rect(0,0,1440,810),new Color(0,.02f,.05f,.88f));Fill(new Rect(160,90,1120,650),Panel);Text(title,200,120,1040,Lime,titleStyle);}
         void DrawArsenal() {
             PanelBox("АРСЕНАЛ / "+catalog.weapons.Length);
@@ -141,7 +151,7 @@ namespace Rift {
             if(B("Развернуть",440,335,260,60)) angle=angle<=0?-180-angle:180-angle;if(B("+1°",715,335,100,60)) angle=Mathf.Min(180,angle+1);if(B("+5°",830,335,100,60)) angle=Mathf.Min(180,angle+5);if(B("Вверх 45°",945,335,260,60)) angle=Mathf.Cos(angle*Mathf.Deg2Rad)>=0?-45:-135;
             Text("Сила "+Mathf.RoundToInt(power*100)+"%",210,440,500,Lime);power=GUI.HorizontalSlider(new Rect(320,500,800,30),power,0,1);
             if(B("−5%",210,475,95)) power=Mathf.Max(0,power-.05f);if(B("+5%",1140,475,95)) power=Mathf.Min(1,power+.05f);
-            Text("Мышь на поле — направление, колесо — сила.",210,565,990,Muted);if(B("Готово",940,650,280,60,true)) {CommitAim();aimPanel=false;}
+            Text("Зажми ЛКМ на поле: направление — угол, дальше от бойца — сильнее. Колесо — точная сила.",210,565,990,Muted);if(B("Готово",940,650,280,60,true)) {CommitAim();aimPanel=false;}
         }
         void DrawPause() {PanelBox("ПАУЗА");if(B(Screen.fullScreen?"Оконный / F11":"На весь экран / F11",880,120,360,45)) ToggleFullscreen();if(B("Продолжить бой",420,250,600,60,true)) paused=false;if(B("Пропустить ход",420,325,600,55)) {Act("skip");paused=false;}if(B("Сохранить и в меню",420,395,600,55)) SaveMenu();if(B("Выбор музыки",420,465,600,55)) musicPanel=true;if(B(soundEnabled?"Эффекты: вкл":"Эффекты: выкл",420,535,600,55)) {soundEnabled=!soundEnabled;PlayerPrefs.SetInt("sound",soundEnabled?1:0);}if(B("Правила",420,605,600,55)) help=true;}
         void DrawMusic() {PanelBox("МУЗЫКА / "+catalog.tracks.Length);if(B("По локации",200,180,1040,50,track<0)) {ChooseMusic(-1);}for(int i=0;i<catalog.tracks.Length;i++) if(B(catalog.tracks[i].name,200+i%4*265,245+i/4*82,250,65,track==i)) {ChooseMusic(i);}if(B("Предыдущий",200,605,300)) {ChooseMusic(((track<0?arena:track)-1+catalog.tracks.Length)%catalog.tracks.Length);}if(B("Следующий",520,605,300)) {ChooseMusic(((track<0?arena:track)+1)%catalog.tracks.Length);}Text("Громкость "+Mathf.RoundToInt(music.volume*100)+"%",200,660,300,Muted,smallStyle);float volume=GUI.HorizontalSlider(new Rect(200,705,590,25),music.volume,0,1);if(Mathf.Abs(volume-music.volume)>.001f) {music.volume=volume;PlayerPrefs.SetFloat("musicVolume",volume);}if(B(musicEnabled?"Выкл. музыку":"Вкл. музыку",610,650,270,45)) {musicEnabled=!musicEnabled;PlayerPrefs.SetInt("music",musicEnabled?1:0);}if(B("Готово",940,665,300,55,true)) {PlayerPrefs.Save();musicPanel=false;}}

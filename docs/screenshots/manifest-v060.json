@@ -1,0 +1,19 @@
+{
+  "version": "0.6.0",
+  "capturedAfter": {
+    "windows": "Unity Windows player: 237 checks"
+  },
+  "artifacts": {
+    "androidApkSha256": "c5278a96f89264019278e5bb5d7220f10ef1583679d3e86790ddad62b870ec0d",
+    "androidAabSha256": "2134fd905a5a0184edf080cdfd7780482437e3d049f27cb7e299b387b0c26e72",
+    "windowsZipSha256": "e10c0c11c8bd5ea12c87027ff215af0aaad2462d452117ce7e982c5f9bc52b3e"
+  },
+  "screenshots": [
+    {"file":"v060-pc-01-menu.png","platform":"Windows","sha256":"b93bba2ca2317c3f613b23c76b36692e946c64509fb8720c680a8750c786035e","description":"Меню Windows 0.6.0"},
+    {"file":"v060-pc-02-battle.png","platform":"Windows","sha256":"e4c668df819610a00b0a01030e5be1f16a1b5e273836e3beaf43f3ee3485e5b4","description":"Бой на разрушаемой арене"},
+    {"file":"v060-pc-09-flame.png","platform":"Windows","sha256":"7ff7b8f25e76d8e90955ee40b09d6605847bae686344b97892cf2bf6e0004131","description":"Струя огнемёта поджигает противника"},
+    {"file":"v060-pc-10-gunsight.png","platform":"Windows","sha256":"85b3f4bab1a1c10f70020bac3049f678bd89dec9b78baa263ba886e7b3f597ac","description":"Лазерный прицел снайперской винтовки"},
+    {"file":"v060-pc-11-freeze.png","platform":"Windows","sha256":"ae1cc9219421e806b404ff579c8fce33e1b1a5f34e2e0f0e70bdfd6df21e1f76","description":"Противник заморожен на два хода"},
+    {"file":"v060-pc-12-drill.png","platform":"Windows","sha256":"86fd71179ee92d833f17efb15f8161b45b14615cd207c3c9bd373fed023cf10f","description":"Шахта, прорытая буром"}
+  ]
+}

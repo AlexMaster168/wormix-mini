@@ -1,4 +1,4 @@
-param([switch]$CreateLocalKey)
+param([switch]$CreateLocalKey,[switch]$ApkOnly)
 $ErrorActionPreference="Stop"
 $root=Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'Prepare-BuildEnvironment.ps1')
@@ -32,7 +32,8 @@ $credential=[System.Net.NetworkCredential]::new('rift',$secure)
 try {
     $env:RIFT_SIGNING_FILE=$keyFile
     $env:RIFT_SIGNING_PASSWORD=$credential.Password
-    & (Join-Path $root 'gradlew.bat') --no-daemon :app:assembleRelease :app:bundleRelease :app:lintRelease
+    $tasks=if($ApkOnly) {@(':app:assembleRelease')} else {@(':app:assembleRelease',':app:bundleRelease',':app:lintRelease')}
+    Invoke-Native (Join-Path $root 'gradlew.bat') (@('--no-daemon')+$tasks)
     if($LASTEXITCODE -ne 0) {throw 'Release build failed'}
 } finally {
     Remove-Item Env:RIFT_SIGNING_PASSWORD -ErrorAction SilentlyContinue

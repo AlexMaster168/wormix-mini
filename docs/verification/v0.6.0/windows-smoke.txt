@@ -1,0 +1,6 @@
+PASS: 237 Unity Windows integration checks
+Unity=6000.0.77f1
+ClientVersion=0.6.0
+CoreVersion=0.6.0
+Viewport=1280x720
+Tests complete UTC=2026-11-29T13:24:12.2777797Z
